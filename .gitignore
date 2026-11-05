@@ -2,4 +2,5 @@
 venv/
 __pycache__/
 *.db
-LOJA ECOMERCE
+LOJA ECOMERCEloja.db
+*.pyc
