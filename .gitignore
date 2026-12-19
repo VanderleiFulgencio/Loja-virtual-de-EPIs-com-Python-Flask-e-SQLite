@@ -4,3 +4,4 @@ __pycache__/
 *.db
 LOJA ECOMERCEloja.db
 *.pyc
+pedidos.xlsx

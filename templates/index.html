@@ -1,21 +1,43 @@
 {% extends "base.html" %}
 
 {% block conteudo %}
+{% set estilos = {
+    'Cabeça': ['⛑️', '#f5a623'],
+    'Olhos': ['🥽', '#2e86de'],
+    'Audição': ['🎧', '#8e44ad'],
+    'Mãos': ['🧤', '#e67e22'],
+    'Pés': ['🥾', '#8d6e63'],
+    'Respiratória': ['😷', '#16a085'],
+    'Corpo': ['🦺', '#e74c3c'],
+    'Altura': ['🧗', '#27ae60']
+} %}
+{% set padrao = ['🦺', '#f5a623'] %}
+
 <h1>Equipamentos de Proteção Individual</h1>
 
 <nav class="filtros">
     <a href="{{ url_for('index') }}" class="{{ 'ativo' if not ativa }}">Todos</a>
     {% for c in categorias %}
+        {% set est = estilos.get(c['categoria'], padrao) %}
         <a href="{{ url_for('index', categoria=c['categoria']) }}"
-           class="{{ 'ativo' if ativa == c['categoria'] }}">
-            {{ c['categoria'] }}
+           class="{{ 'ativo' if ativa == c['categoria'] }}"
+           style="--cor: {{ est[1] }}">
+            {{ est[0] }} {{ c['categoria'] }}
         </a>
     {% endfor %}
 </nav>
 
 <section class="grade">
     {% for p in produtos %}
-    <article class="card">
+    {% set est = estilos.get(p['categoria'], padrao) %}
+    <article class="card" style="--cor: {{ est[1] }}">
+        <label class="vitrine">
+            <input type="checkbox" class="sel" aria-label="Destacar {{ p['nome'] }}">
+            <span class="cena">
+                <span class="icone3d" aria-hidden="true">{{ est[0] }}</span>
+            </span>
+            <span class="dica"></span>
+        </label>
         <span class="tag">{{ p['categoria'] }}</span>
         <h3>{{ p['nome'] }}</h3>
         <p>{{ p['descricao'] }}</p>

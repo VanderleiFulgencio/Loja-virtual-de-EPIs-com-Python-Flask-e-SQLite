@@ -1,17 +1,19 @@
 import os
 import re
 import sqlite3
-
+from datetime import datetime
+import requests
+from openpyxl import Workbook, load_workbook
 from dotenv import load_dotenv
+from flask import Flask, render_template, request, redirect, url_for, session, g, flash, jsonify
 from flask_wtf.csrf import CSRFProtect
-from flask import Flask, render_template, request, redirect, url_for, session, g, flash
 
 load_dotenv()  # lê o arquivo .env
 
 app = Flask(__name__)
+app.json.ensure_ascii = False
 
-app.secret_key = os.environ.get("SECRET_KEY", "chave-so-para-desenvolvimento")
-
+app.secret_key = os.environ["SECRET_KEY"]
 csrf = CSRFProtect(app)
 
 DATABASE = "loja.db"
@@ -82,6 +84,40 @@ def info_carrinho():
     carrinho = session.get("carrinho", {})
     return {"qtd_carrinho": sum(carrinho.values())}
 
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+EXCEL_PATH = os.path.join(BASE_DIR, "pedidos.xlsx")
+
+
+def _texto_seguro(valor):
+    valor = str(valor)
+    return "'" + valor if valor[:1] in ("=", "+", "-", "@") else valor
+
+
+def registrar_pedido_excel(pedido_id, nome, email, itens):
+    if os.path.exists(EXCEL_PATH):
+        wb = load_workbook(EXCEL_PATH)
+        ws = wb.active
+    else:
+        wb = Workbook()
+        ws = wb.active
+        ws.append(["pedido_id", "data_hora", "cliente", "email",
+                   "produto", "quantidade", "subtotal"])
+    agora = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    for item in itens:
+       ws.append([
+            pedido_id, agora, _texto_seguro(nome), _texto_seguro(email),
+            (item["produto"]["nome"] if "produto" in item else item.get("nome", "")),
+            item["qtd"], round(item["subtotal"], 2),
+        ])
+       
+    wb.save(EXCEL_PATH)
+
+def notificar_power_automate(dados):
+    url = os.environ.get("POWER_AUTOMATE_URL")
+    if not url:
+        return
+    resposta = requests.post(url, json=dados, timeout=5)
+    resposta.raise_for_status()
 
 # ---------- Rotas ----------
 @app.route("/")
@@ -154,26 +190,76 @@ def finalizar():
         return redirect(url_for("ver_carrinho"))
 
     total = 0
+    itens = []
     for pid, qtd in carrinho.items():
-        produto = db.execute("SELECT preco FROM produtos WHERE id = ?", (pid,)).fetchone()
+        produto = db.execute(
+            "SELECT nome, categoria, preco FROM produtos WHERE id = ?", (pid,)
+        ).fetchone()
         if produto:
-            total += produto["preco"] * qtd
+            subtotal = produto["preco"] * qtd
+            total += subtotal
+            itens.append({
+                "nome": produto["nome"],
+                "categoria": produto["categoria"],
+                "qtd": qtd,
+                "subtotal": round(subtotal, 2),
+            })
 
     cursor = db.execute(
         "INSERT INTO pedidos (cliente, email, total) VALUES (?, ?, ?)",
         (nome, email, total),
     )
     db.commit()
+    pedido_id = cursor.lastrowid
+
+    # Integrações: se falharem, o pedido já está salvo e o cliente não vê erro
+    try:
+        registrar_pedido_excel(pedido_id, nome, email, itens)
+    except Exception:
+        app.logger.exception("Falha ao gravar o pedido na planilha")
+
+    try:
+        notificar_power_automate({
+            "pedido_id": pedido_id,
+            "cliente": nome,
+            "email": email,
+            "total": round(total, 2),
+            "itens": itens,
+        })
+    except Exception:
+        app.logger.exception("Falha ao avisar o Power Automate")
+
     session.pop("carrinho", None)
-    return redirect(url_for("sucesso", pedido_id=cursor.lastrowid))
+    return redirect(url_for("sucesso", pedido_id=pedido_id))
 
 
 @app.route("/sucesso/<int:pedido_id>")
 def sucesso(pedido_id):
     return render_template("sucesso.html", pedido_id=pedido_id)
+# ---------- API (dados em JSON) ----------
+@app.route("/api/produtos")
+def api_produtos():
+    db = get_db()
+    categoria = request.args.get("categoria")
+    if categoria:
+        linhas = db.execute(
+            "SELECT * FROM produtos WHERE categoria = ?", (categoria,)
+        ).fetchall()
+    else:
+        linhas = db.execute("SELECT * FROM produtos").fetchall()
+    return jsonify([dict(linha) for linha in linhas])
 
 
-init_db()
+@app.route("/api/produtos/<int:produto_id>")
+def api_produto(produto_id):
+    db = get_db()
+    linha = db.execute(
+        "SELECT * FROM produtos WHERE id = ?", (produto_id,)
+    ).fetchone()
+    if linha is None:
+        return jsonify({"erro": "Produto não encontrado"}), 404
+    return jsonify(dict(linha))
 
 if __name__ == "__main__":
-    app.run(debug=os.environ.get("FLASK_DEBUG") == "1")
+    init_db()
+    app.run(debug=True)
