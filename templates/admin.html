@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h2 class="fw-bold mb-0">Painel administrativo</h2>
+  <form method="post" action="{{ url_for('admin_logout') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="btn btn-outline-dark btn-sm">Sair</button>
+  </form>
+</div>
+
+<h5 class="fw-bold">Estoque</h5>
+<div class="table-responsive mb-5">
+  <table class="table table-sm align-middle">
+    <thead><tr><th>Produto</th><th>Categoria</th><th>Preço</th><th>Estoque</th></tr></thead>
+    <tbody>
+    {% for p in produtos %}
+      <tr>
+        <td>{{ p.nome }}</td>
+        <td>{{ p.categoria }}</td>
+        <td>{{ p.preco|brl }}</td>
+        <td>
+          {% if p.estoque <= 0 %}<span class="badge bg-danger">Esgotado</span>
+          {% elif p.estoque <= 10 %}<span class="badge bg-warning text-dark">{{ p.estoque }} (repor)</span>
+          {% else %}<span class="badge bg-success">{{ p.estoque }}</span>{% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h5 class="fw-bold">Últimos pedidos</h5>
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead><tr><th>Nº</th><th>Cliente</th><th>E-mail</th><th>Total</th><th>Data</th></tr></thead>
+    <tbody>
+    {% for o in pedidos %}
+      <tr>
+        <td>{{ o.id }}</td>
+        <td>{{ o.cliente }}</td>
+        <td>{{ o.email }}</td>
+        <td>{{ o.total|brl }}</td>
+        <td>{{ o.criado_em }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="5" class="text-muted">Nenhum pedido ainda.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

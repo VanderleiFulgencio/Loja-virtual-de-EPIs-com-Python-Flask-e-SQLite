@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block conteudo %}
+<div class="card sw-card mx-auto" style="max-width:420px">
+  <div class="card-body">
+    <h4 class="fw-bold mb-3">Área administrativa</h4>
+    <form method="post" autocomplete="off">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3">
+        <label class="form-label">Usuário</label>
+        <input type="text" name="usuario" class="form-control" maxlength="50" required>
+      </div>
+      <div class="mb-3">
+        <label class="form-label">Senha</label>
+        <input type="password" name="senha" class="form-control" maxlength="128" required>
+      </div>
+      <button class="btn btn-dark w-100 fw-semibold">Entrar</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

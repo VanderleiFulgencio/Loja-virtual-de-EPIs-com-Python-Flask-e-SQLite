@@ -1,12 +1,15 @@
 import os
 import re
+import time
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timedelta
+from functools import wraps
 import requests
 from openpyxl import Workbook, load_workbook
 from dotenv import load_dotenv
 from flask import Flask, render_template, request, redirect, url_for, session, g, flash, jsonify
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.security import check_password_hash
 
 load_dotenv()  # lê o arquivo .env
 
@@ -15,6 +18,14 @@ app.json.ensure_ascii = False
 
 app.secret_key = os.environ["SECRET_KEY"]
 csrf = CSRFProtect(app)
+
+
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=os.environ.get("COOKIE_SECURE") == "1",
+    PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
+)
 
 DATABASE = "loja.db"
 EMAIL_REGEX = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -352,6 +363,81 @@ def finalizar():
 @app.route("/sucesso/<int:pedido_id>")
 def sucesso(pedido_id):
     return render_template("sucesso.html", pedido_id=pedido_id)
+
+# ---------- Administrador ----------
+ADMIN_USUARIO = os.environ.get("ADMIN_USUARIO", "")
+ADMIN_SENHA_HASH = os.environ.get("ADMIN_SENHA_HASH", "")
+MAX_TENTATIVAS = 5
+BLOQUEIO_SEGUNDOS = 15 * 60
+tentativas = {}
+
+
+def admin_required(f):
+    @wraps(f)
+    def decorada(*args, **kwargs):
+        if not session.get("admin"):
+            flash("Faça login para acessar a área administrativa.")
+            return redirect(url_for("admin_login"))
+        return f(*args, **kwargs)
+    return decorada
+
+
+def ip_bloqueado(ip):
+    registro = tentativas.get(ip)
+    if not registro:
+        return False
+    if time.time() - registro["inicio"] > BLOQUEIO_SEGUNDOS:
+        tentativas.pop(ip, None)
+        return False
+    return registro["falhas"] >= MAX_TENTATIVAS
+
+
+@app.route("/admin/login", methods=["GET", "POST"])
+def admin_login():
+    if request.method == "POST":
+        ip = request.remote_addr
+        if ip_bloqueado(ip):
+            flash("Muitas tentativas. Aguarde 15 minutos e tente novamente.")
+            return render_template("login.html"), 429
+
+        usuario = request.form.get("usuario", "").strip()
+        senha = request.form.get("senha", "")
+        senha_ok = bool(ADMIN_SENHA_HASH) and check_password_hash(ADMIN_SENHA_HASH, senha)
+        usuario_ok = bool(ADMIN_USUARIO) and usuario == ADMIN_USUARIO
+
+        if usuario_ok and senha_ok:
+            tentativas.pop(ip, None)
+            session.clear()
+            session["admin"] = True
+            session.permanent = True
+            app.logger.info("Login admin com sucesso: ip=%s", ip)
+            return redirect(url_for("admin_painel"))
+
+        registro = tentativas.setdefault(ip, {"falhas": 0, "inicio": time.time()})
+        registro["falhas"] += 1
+        app.logger.warning("Falha de login admin: ip=%s", ip)
+        flash("Usuário ou senha inválidos.")
+    return render_template("login.html")
+
+
+@app.route("/admin/logout", methods=["POST"])
+def admin_logout():
+    session.clear()
+    return redirect(url_for("index"))
+
+
+@app.route("/admin")
+@admin_required
+def admin_painel():
+    db = get_db()
+    pedidos = db.execute(
+        "SELECT id, cliente, email, total, criado_em FROM pedidos ORDER BY id DESC LIMIT 50"
+    ).fetchall()
+    produtos = db.execute(
+        "SELECT id, nome, categoria, preco, estoque FROM produtos ORDER BY nome"
+    ).fetchall()
+    return render_template("admin.html", pedidos=pedidos, produtos=produtos)
+
 # ---------- API (dados em JSON) ----------
 @app.route("/api/produtos")
 def api_produtos():
