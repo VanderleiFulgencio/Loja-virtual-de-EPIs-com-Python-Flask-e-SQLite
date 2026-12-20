@@ -18,9 +18,9 @@
   </nav>
 
   <main class="container my-4">
-    {% with mensagens = get_flashed_messages() %}
-      {% for m in mensagens %}
-        <div class="alert alert-danger">{{ m }}</div>
+    {% with mensagens = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in mensagens %}
+        <div class="alert alert-{{ 'success' if cat == 'sucesso' else 'danger' }}">{{ m }}</div>
       {% endfor %}
     {% endwith %}
     {% block conteudo %}{% endblock %}
@@ -28,6 +28,7 @@
 
   <footer class="sw-footer text-center py-4 mt-5">
     <small>© SafeWork EPIs — Equipamentos de Proteção Individual</small>
+    <a href="{{ url_for('admin_login') }}" class="text-secondary ms-3 small">Admin</a>
   </footer>
 </body>
 </html>

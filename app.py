@@ -438,6 +438,162 @@ def admin_painel():
     ).fetchall()
     return render_template("admin.html", pedidos=pedidos, produtos=produtos)
 
+# ---------- Gestão de produtos e auditoria ----------
+CATEGORIAS_PADRAO = ["Altura", "Audição", "Cabeça", "Corpo", "Mãos", "Olhos", "Pés", "Respiratória"]
+
+
+def garantir_tabela_auditoria(db):
+    db.execute("""
+        CREATE TABLE IF NOT EXISTS auditoria (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            criado_em TEXT DEFAULT CURRENT_TIMESTAMP,
+            usuario TEXT,
+            ip TEXT,
+            acao TEXT NOT NULL,
+            detalhe TEXT
+        )
+    """)
+
+
+def registrar_auditoria(acao, detalhe=""):
+    db = get_db()
+    garantir_tabela_auditoria(db)
+    db.execute(
+        "INSERT INTO auditoria (usuario, ip, acao, detalhe) VALUES (?, ?, ?, ?)",
+        (ADMIN_USUARIO, request.remote_addr, acao, detalhe[:500]),
+    )
+    db.commit()
+
+
+def validar_produto(form):
+    erros = []
+    nome = form.get("nome", "").strip()
+    categoria = form.get("categoria", "").strip()
+    descricao = form.get("descricao", "").strip()
+    fabricante = form.get("fabricante", "").strip()
+    ca = form.get("ca", "").strip()
+    validade_ca = form.get("validade_ca", "").strip()
+
+    if not 3 <= len(nome) <= 100:
+        erros.append("Nome deve ter entre 3 e 100 caracteres.")
+    if not 2 <= len(categoria) <= 40:
+        erros.append("Categoria deve ter entre 2 e 40 caracteres.")
+    if len(descricao) > 300:
+        erros.append("Descrição deve ter no máximo 300 caracteres.")
+    if len(fabricante) > 100:
+        erros.append("Fabricante deve ter no máximo 100 caracteres.")
+    if ca and not re.fullmatch(r"\d{1,6}", ca):
+        erros.append("CA deve conter apenas números (até 6 dígitos).")
+    if validade_ca:
+        try:
+            datetime.strptime(validade_ca, "%Y-%m-%d")
+        except ValueError:
+            erros.append("Validade do CA inválida.")
+
+    preco = None
+    try:
+        preco = round(float(form.get("preco", "").replace(",", ".")), 2)
+        if not 0 < preco <= 100000:
+            raise ValueError
+    except ValueError:
+        preco = None
+        erros.append("Preço inválido (use um valor entre 0,01 e 100000).")
+
+    estoque = None
+    try:
+        estoque = int(form.get("estoque", ""))
+        if not 0 <= estoque <= 100000:
+            raise ValueError
+    except ValueError:
+        estoque = None
+        erros.append("Estoque inválido (número inteiro de 0 a 100000).")
+
+    dados = {
+        "nome": nome, "categoria": categoria, "preco": preco,
+        "descricao": descricao, "estoque": estoque, "ca": ca or None,
+        "validade_ca": validade_ca or None, "fabricante": fabricante or None,
+    }
+    return dados, erros
+
+
+@app.route("/admin/produto/novo", methods=["GET", "POST"])
+@admin_required
+def admin_produto_novo():
+    if request.method == "POST":
+        dados, erros = validar_produto(request.form)
+        if erros:
+            for e in erros:
+                flash(e)
+            return render_template(
+                "produto_form.html", produto=dict(request.form),
+                titulo="Novo produto", categorias=CATEGORIAS_PADRAO,
+            )
+        db = get_db()
+        cur = db.execute(
+            "INSERT INTO produtos (nome, categoria, preco, descricao, estoque, ca, validade_ca, fabricante) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (dados["nome"], dados["categoria"], dados["preco"], dados["descricao"],
+             dados["estoque"], dados["ca"], dados["validade_ca"], dados["fabricante"]),
+        )
+        db.commit()
+        registrar_auditoria("produto_criado", f"id={cur.lastrowid} nome={dados['nome']}")
+        flash("Produto cadastrado com sucesso.", "sucesso")
+        return redirect(url_for("admin_painel"))
+    return render_template(
+        "produto_form.html", produto={}, titulo="Novo produto", categorias=CATEGORIAS_PADRAO
+    )
+
+
+@app.route("/admin/produto/<int:produto_id>/editar", methods=["GET", "POST"])
+@admin_required
+def admin_produto_editar(produto_id):
+    db = get_db()
+    atual = db.execute("SELECT * FROM produtos WHERE id = ?", (produto_id,)).fetchone()
+    if atual is None:
+        flash("Produto não encontrado.")
+        return redirect(url_for("admin_painel"))
+
+    if request.method == "POST":
+        dados, erros = validar_produto(request.form)
+        if erros:
+            for e in erros:
+                flash(e)
+            return render_template(
+                "produto_form.html", produto=dict(request.form),
+                titulo="Editar produto", categorias=CATEGORIAS_PADRAO,
+            )
+        campos = ["nome", "categoria", "preco", "descricao", "estoque", "ca", "validade_ca", "fabricante"]
+        mudancas = [
+            f"{c}: {atual[c]} -> {dados[c]}"
+            for c in campos if str(atual[c] or "") != str(dados[c] or "")
+        ]
+        db.execute(
+            "UPDATE produtos SET nome=?, categoria=?, preco=?, descricao=?, estoque=?, "
+            "ca=?, validade_ca=?, fabricante=? WHERE id=?",
+            (dados["nome"], dados["categoria"], dados["preco"], dados["descricao"],
+             dados["estoque"], dados["ca"], dados["validade_ca"], dados["fabricante"], produto_id),
+        )
+        db.commit()
+        if mudancas:
+            registrar_auditoria("produto_editado", f"id={produto_id} " + "; ".join(mudancas))
+        flash("Produto atualizado.", "sucesso")
+        return redirect(url_for("admin_painel"))
+
+    return render_template(
+        "produto_form.html", produto=atual, titulo="Editar produto", categorias=CATEGORIAS_PADRAO
+    )
+
+
+@app.route("/admin/auditoria")
+@admin_required
+def admin_auditoria():
+    db = get_db()
+    garantir_tabela_auditoria(db)
+    registros = db.execute(
+        "SELECT criado_em, usuario, ip, acao, detalhe FROM auditoria ORDER BY id DESC LIMIT 100"
+    ).fetchall()
+    return render_template("auditoria.html", registros=registros)
+
 # ---------- API (dados em JSON) ----------
 @app.route("/api/produtos")
 def api_produtos():
