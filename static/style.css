@@ -1,3 +1,7 @@
+body { background: #f6f8fb; }
+
+.sw-nav { background: #1f2d3d; }
+
 .sw-hero {
   background:
     linear-gradient(90deg, rgba(31,45,61,.92) 0%, rgba(31,45,61,.55) 55%, rgba(31,45,61,.10) 100%),
@@ -9,3 +13,20 @@
   border-radius: 16px;
   border-left: 8px solid #ff8c00;
 }
+
+.sw-card {
+  border: 0;
+  border-radius: 14px;
+  box-shadow: 0 2px 10px rgba(0,0,0,.08);
+  transition: transform .15s;
+}
+.sw-card:hover { transform: translateY(-4px); }
+
+.sw-img {
+  height: 190px;
+  object-fit: cover;
+  border-radius: 14px 14px 0 0;
+  background: #f1f4f8;
+}
+
+.sw-footer { background: #1f2d3d; color: #cbd5e1; }
