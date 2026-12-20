@@ -618,6 +618,6 @@ def api_produto(produto_id):
         return jsonify({"erro": "Produto não encontrado"}), 404
     return jsonify(dict(linha))
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     init_db()
-    app.run(debug=True)
+    app.run(debug=os.environ.get('FLASK_DEBUG') == '1')
