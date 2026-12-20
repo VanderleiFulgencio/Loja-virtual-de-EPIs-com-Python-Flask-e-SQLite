@@ -68,6 +68,22 @@ def init_db():
                 ("Cinto Paraquedista", "Altura", 159.90, "Para trabalho em altura, 3 pontos de ancoragem."),
             ],
         )
+
+       # Novas colunas (só adiciona se ainda não existirem)
+    colunas = [r[1] for r in db.execute("PRAGMA table_info(produtos)").fetchall()]
+    novas = {
+        "estoque": "INTEGER NOT NULL DEFAULT 0",
+        "ca": "TEXT",
+        "validade_ca": "TEXT",
+        "fabricante": "TEXT",
+    }
+    for nome, tipo in novas.items():
+        if nome not in colunas:
+            db.execute(f"ALTER TABLE produtos ADD COLUMN {nome} {tipo}")
+
+    # Estoque inicial só para produtos que ainda estão com 0
+    db.execute("UPDATE produtos SET estoque = 50 WHERE estoque = 0")
+
     db.commit()
     db.close()
 
@@ -147,19 +163,25 @@ def notificar_power_automate(dados):
 def index():
     db = get_db()
     categoria = request.args.get("categoria")
+    busca = request.args.get("q", "").strip()
+
+    sql = "SELECT * FROM produtos WHERE 1=1"
+    params = []
     if categoria:
-        produtos = db.execute(
-            "SELECT * FROM produtos WHERE categoria = ?", (categoria,)
-        ).fetchall()
-    else:
-        produtos = db.execute("SELECT * FROM produtos").fetchall()
+        sql += " AND categoria = ?"
+        params.append(categoria)
+    if busca:
+        sql += " AND nome LIKE ?"
+        params.append(f"%{busca}%")
+
+    produtos = db.execute(sql, params).fetchall()
     categorias = db.execute(
         "SELECT DISTINCT categoria FROM produtos ORDER BY categoria"
     ).fetchall()
     return render_template(
-        "index.html", produtos=produtos, categorias=categorias, ativa=categoria
+        "index.html", produtos=produtos, categorias=categorias,
+        ativa=categoria, busca=busca
     )
-
 
 @app.route("/adicionar/<int:produto_id>", methods=["POST"])
 def adicionar(produto_id):
@@ -168,7 +190,6 @@ def adicionar(produto_id):
     carrinho[chave] = carrinho.get(chave, 0) + 1
     session["carrinho"] = carrinho
     return redirect(request.referrer or url_for("index"))
-
 
 @app.route("/carrinho")
 def ver_carrinho():
@@ -234,6 +255,13 @@ def finalizar():
     )
     db.commit()
     pedido_id = cursor.lastrowid
+
+    for pid, qtd in carrinho.items():
+        db.execute(
+            "UPDATE produtos SET estoque = estoque - ? WHERE id = ? AND estoque >= ?",
+            (qtd, pid, qtd),
+        )
+    db.commit()
 
     # Integrações: se falharem, o pedido já está salvo e o cliente não vê erro
     try:

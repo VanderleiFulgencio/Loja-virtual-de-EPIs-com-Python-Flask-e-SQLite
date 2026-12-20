@@ -6,6 +6,12 @@
   <p class="mb-0">EPIs para cabeça, olhos, audição, mãos, pés, respiração e altura.</p>
 </section>
 
+<form method="get" action="{{ url_for('index') }}" class="mb-3 d-flex gap-2" style="max-width:480px">
+  <input type="text" name="q" value="{{ busca }}" class="form-control" placeholder="Buscar produto...">
+  {% if ativa %}<input type="hidden" name="categoria" value="{{ ativa }}">{% endif %}
+  <button class="btn btn-dark">Buscar</button>
+</form>
+
 <div class="mb-4 d-flex flex-wrap gap-2">
   <a href="{{ url_for('index') }}"
      class="btn btn-sm {{ 'btn-dark' if not ativa else 'btn-outline-dark' }}">Todos</a>
@@ -25,10 +31,18 @@
         <h5 class="card-title">{{ p.nome }}</h5>
         <p class="card-text text-muted small">{{ p.descricao }}</p>
         <div class="mt-auto">
+          {% if p.ca %}<div class="small text-muted">CA {{ p.ca }}{% if p.fabricante %} · {{ p.fabricante }}{% endif %}</div>{% endif %}
+          {% if p.estoque <= 0 %}
+            <span class="badge bg-danger mb-2">Esgotado</span>
+          {% elif p.estoque <= 10 %}
+            <span class="badge bg-warning text-dark mb-2">Últimas {{ p.estoque }} unidades</span>
+          {% endif %}
           <div class="fs-5 fw-bold mb-2">{{ p.preco|brl }}</div>
           <form method="post" action="{{ url_for('adicionar', produto_id=p.id) }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-warning w-100 fw-semibold">Adicionar ao carrinho</button>
+            <button class="btn btn-warning w-100 fw-semibold" {% if p.estoque <= 0 %}disabled{% endif %}>
+              {{ 'Indisponível' if p.estoque <= 0 else 'Adicionar ao carrinho' }}
+            </button>
           </form>
         </div>
       </div>
