@@ -1,49 +1,48 @@
 {% extends "base.html" %}
+
 {% block conteudo %}
-<h2 class="fw-bold mb-4">Seu carrinho</h2>
+<h1>Seu carrinho</h1>
 
 {% if itens %}
-<div class="table-responsive">
-  <table class="table align-middle">
-    <thead><tr><th>Produto</th><th>Qtd</th><th>Subtotal</th><th></th></tr></thead>
+<table>
+    <thead>
+        <tr><th>Produto</th><th>Qtd</th><th>Subtotal</th><th></th></tr>
+    </thead>
     <tbody>
-    {% for i in itens %}
-      <tr>
-        <td><img src="{{ imagem_produto(i.produto.id) }}" width="60" class="me-2 rounded">{{ i.produto.nome }}</td>
-        <td>{{ i.qtd }}</td>
-        <td>{{ i.subtotal|brl }}</td>
-        <td>
-          <form method="post" action="{{ url_for('remover', produto_id=i.produto.id) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button class="btn btn-sm btn-outline-danger">Remover</button>
-          </form>
-        </td>
-      </tr>
-    {% endfor %}
+        {% for item in itens %}
+        <tr>
+            <td>{{ item.produto['nome'] }}</td>
+            <td>{{ item.qtd }}</td>
+            <td>{{ item.subtotal | brl }}</td>
+            <td>
+                <form method="post" action="{{ url_for('remover', produto_id=item.produto['id']) }}">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <button class="perigo" type="submit">Remover</button>
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
     </tbody>
-    <tfoot><tr><th colspan="2" class="text-end">Total</th><th colspan="2" class="fs-5">{{ total|brl }}</th></tr></tfoot>
-  </table>
-</div>
+</table>
 
-<div class="card sw-card mt-4" style="max-width:480px">
-  <div class="card-body">
-    <h5 class="card-title">Finalizar pedido</h5>
-    <form method="post" action="{{ url_for('finalizar') }}">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <div class="mb-3">
-        <label class="form-label">Nome completo</label>
-        <input type="text" name="nome" class="form-control" minlength="3" maxlength="100" required>
-      </div>
-      <div class="mb-3">
-        <label class="form-label">E-mail</label>
-        <input type="email" name="email" class="form-control" maxlength="120" required>
-      </div>
-      <button class="btn btn-success w-100 fw-semibold">Confirmar pedido</button>
-    </form>
-  </div>
-</div>
+{% with mensagens = get_flashed_messages() %}
+  {% for m in mensagens %}
+    <p class="erro">{{ m }}</p>
+  {% endfor %}
+{% endwith %}
+
+<h2>Total: {{ total | brl }}</h2>
+
+<form method="post" action="{{ url_for('finalizar') }}" class="checkout">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <h3>Finalizar pedido</h3>
+    <input type="text" name="nome" placeholder="Seu nome" required minlength="3" maxlength="100">
+<input type="email" name="email" placeholder="Seu e-mail" required maxlength="120">
+    <button type="submit">Confirmar pedido</button>
+</form>
+
 {% else %}
-  <p>Seu carrinho está vazio.</p>
-  <a href="{{ url_for('index') }}" class="btn btn-warning">Ver produtos</a>
+<p>Seu carrinho está vazio.</p>
+<a href="{{ url_for('index') }}">← Voltar para a loja</a>
 {% endif %}
 {% endblock %}

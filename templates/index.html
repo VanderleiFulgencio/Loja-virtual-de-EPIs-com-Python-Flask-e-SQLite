@@ -44,6 +44,13 @@
               {{ 'Indisponível' if p.estoque <= 0 else 'Adicionar ao carrinho' }}
             </button>
           </form>
+                    <form method="post" action="{{ url_for('comprar_agora', produto_id=p.id) }}" class="mt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-dark w-100 fw-semibold" {% if p.estoque <= 0 %}disabled{% endif %}>
+              Comprar agora
+            </button>
+          </form>
+          
         </div>
       </div>
     </div>

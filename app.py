@@ -185,11 +185,39 @@ def index():
 
 @app.route("/adicionar/<int:produto_id>", methods=["POST"])
 def adicionar(produto_id):
+    db = get_db()
+    produto = db.execute(
+        "SELECT estoque FROM produtos WHERE id = ?", (produto_id,)
+    ).fetchone()
     carrinho = session.get("carrinho", {})
     chave = str(produto_id)
+    if produto is None:
+        flash("Produto não encontrado.")
+    elif carrinho.get(chave, 0) + 1 > produto["estoque"]:
+        flash("Quantidade indisponível em estoque.")
+    else:
+        carrinho[chave] = carrinho.get(chave, 0) + 1
+        session["carrinho"] = carrinho
+    return redirect(request.referrer or url_for("index"))
+
+
+@app.route("/comprar-agora/<int:produto_id>", methods=["POST"])
+def comprar_agora(produto_id):
+    db = get_db()
+    produto = db.execute(
+        "SELECT estoque FROM produtos WHERE id = ?", (produto_id,)
+    ).fetchone()
+    carrinho = session.get("carrinho", {})
+    chave = str(produto_id)
+    if produto is None:
+        flash("Produto não encontrado.")
+        return redirect(url_for("index"))
+    if carrinho.get(chave, 0) + 1 > produto["estoque"]:
+        flash("Quantidade indisponível em estoque.")
+        return redirect(url_for("index"))
     carrinho[chave] = carrinho.get(chave, 0) + 1
     session["carrinho"] = carrinho
-    return redirect(request.referrer or url_for("index"))
+    return redirect(url_for("ver_carrinho"))
 
 @app.route("/carrinho")
 def ver_carrinho():
@@ -214,6 +242,33 @@ def remover(produto_id):
     return redirect(url_for("ver_carrinho"))
 
 
+@app.route("/atualizar/<int:produto_id>", methods=["POST"])
+def atualizar(produto_id):
+    db = get_db()
+    carrinho = session.get("carrinho", {})
+    chave = str(produto_id)
+    acao = request.form.get("acao")
+    atual = carrinho.get(chave, 0)
+    produto = db.execute(
+        "SELECT estoque FROM produtos WHERE id = ?", (produto_id,)
+    ).fetchone()
+
+    if produto is None or chave not in carrinho:
+        flash("Produto não encontrado no carrinho.")
+    elif acao == "mais":
+        if atual + 1 > produto["estoque"]:
+            flash("Quantidade indisponível em estoque.")
+        else:
+            carrinho[chave] = atual + 1
+    elif acao == "menos":
+        if atual <= 1:
+            carrinho.pop(chave)
+        else:
+            carrinho[chave] = atual - 1
+
+    session["carrinho"] = carrinho
+    return redirect(url_for("ver_carrinho"))
+
 @app.route("/finalizar", methods=["POST"])
 def finalizar():
     db = get_db()
@@ -232,9 +287,19 @@ def finalizar():
     if len(email) > 120 or not EMAIL_REGEX.match(email):
         flash("Informe um e-mail válido, por exemplo: nome@exemplo.com.")
         return redirect(url_for("ver_carrinho"))
-
+    
+    for pid, qtd in carrinho.items():
+        linha = db.execute(
+            "SELECT nome, estoque FROM produtos WHERE id = ?", (pid,)
+        ).fetchone()
+        if linha is None or qtd > linha["estoque"]:
+            nome_prod = linha["nome"] if linha else "Produto"
+            flash(f"{nome_prod}: quantidade indisponível em estoque.")
+            return redirect(url_for("ver_carrinho"))
+        
     total = 0
     itens = []
+
     for pid, qtd in carrinho.items():
         produto = db.execute(
             "SELECT nome, categoria, preco FROM produtos WHERE id = ?", (pid,)
