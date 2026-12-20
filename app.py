@@ -84,6 +84,29 @@ def info_carrinho():
     carrinho = session.get("carrinho", {})
     return {"qtd_carrinho": sum(carrinho.values())}
 
+ARQUIVOS_IMAGEM = {
+    1: "capacete-seguranca",
+    2: "oculos-protecao",
+    3: "protetor-auricular",
+    4: "luva-raspa",
+    5: "bota-seguranca",
+    6: "mascara-pff2",
+    7: "colete-refletivo",
+    8: "cinto-paraquedista",
+}
+
+@app.context_processor
+def utilidades_imagem():
+    def imagem_produto(produto_id):
+        pasta = os.path.join(app.static_folder, "images", "produtos")
+        nome = ARQUIVOS_IMAGEM.get(produto_id)
+        if nome:
+            for ext in ("jpg", "jpeg", "png", "webp"):
+                if os.path.exists(os.path.join(pasta, f"{nome}.{ext}")):
+                    return url_for("static", filename=f"images/produtos/{nome}.{ext}")
+        return url_for("static", filename="images/produtos/default.svg")
+    return {"imagem_produto": imagem_produto}
+
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 EXCEL_PATH = os.path.join(BASE_DIR, "pedidos.xlsx")
 

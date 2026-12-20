@@ -1,9 +1,9 @@
 {% extends "base.html" %}
-
 {% block conteudo %}
-<div class="sucesso">
-    <h1>✅ Pedido realizado!</h1>
-    <p>Seu pedido nº <strong>{{ pedido_id }}</strong> foi registrado com sucesso.</p>
-    <a href="{{ url_for('index') }}">Continuar comprando</a>
+<div class="text-center py-5">
+  <div style="font-size:4rem">✅</div>
+  <h2 class="fw-bold">Pedido nº {{ pedido_id }} realizado!</h2>
+  <p class="text-muted">Obrigado pela compra.</p>
+  <a href="{{ url_for('index') }}" class="btn btn-warning">Voltar à loja</a>
 </div>
 {% endblock %}

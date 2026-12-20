@@ -1,52 +1,42 @@
 {% extends "base.html" %}
-
 {% block conteudo %}
-{% set estilos = {
-    'Cabeça': ['⛑️', '#f5a623'],
-    'Olhos': ['🥽', '#2e86de'],
-    'Audição': ['🎧', '#8e44ad'],
-    'Mãos': ['🧤', '#e67e22'],
-    'Pés': ['🥾', '#8d6e63'],
-    'Respiratória': ['😷', '#16a085'],
-    'Corpo': ['🦺', '#e74c3c'],
-    'Altura': ['🧗', '#27ae60']
-} %}
-{% set padrao = ['🦺', '#f5a623'] %}
 
-<h1>Equipamentos de Proteção Individual</h1>
-
-<nav class="filtros">
-    <a href="{{ url_for('index') }}" class="{{ 'ativo' if not ativa }}">Todos</a>
-    {% for c in categorias %}
-        {% set est = estilos.get(c['categoria'], padrao) %}
-        <a href="{{ url_for('index', categoria=c['categoria']) }}"
-           class="{{ 'ativo' if ativa == c['categoria'] }}"
-           style="--cor: {{ est[1] }}">
-            {{ est[0] }} {{ c['categoria'] }}
-        </a>
-    {% endfor %}
-</nav>
-
-<section class="grade">
-    {% for p in produtos %}
-    {% set est = estilos.get(p['categoria'], padrao) %}
-    <article class="card" style="--cor: {{ est[1] }}">
-        <label class="vitrine">
-            <input type="checkbox" class="sel" aria-label="Destacar {{ p['nome'] }}">
-            <span class="cena">
-                <span class="icone3d" aria-hidden="true">{{ est[0] }}</span>
-            </span>
-            <span class="dica"></span>
-        </label>
-        <span class="tag">{{ p['categoria'] }}</span>
-        <h3>{{ p['nome'] }}</h3>
-        <p>{{ p['descricao'] }}</p>
-        <strong class="preco">{{ p['preco'] | brl }}</strong>
-        <form method="post" action="{{ url_for('adicionar', produto_id=p['id']) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit">Adicionar ao carrinho</button>
-        </form>
-    </article>
-    {% endfor %}
+<section class="sw-hero mb-4">
+  <h1 class="fw-bold">Proteção que trabalha com você</h1>
+  <p class="mb-0">EPIs para cabeça, olhos, audição, mãos, pés, respiração e altura.</p>
 </section>
+
+<div class="mb-4 d-flex flex-wrap gap-2">
+  <a href="{{ url_for('index') }}"
+     class="btn btn-sm {{ 'btn-dark' if not ativa else 'btn-outline-dark' }}">Todos</a>
+  {% for c in categorias %}
+    <a href="{{ url_for('index', categoria=c.categoria) }}"
+       class="btn btn-sm {{ 'btn-dark' if ativa == c.categoria else 'btn-outline-dark' }}">{{ c.categoria }}</a>
+  {% endfor %}
+</div>
+
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+  {% for p in produtos %}
+  <div class="col">
+    <div class="card h-100 sw-card">
+      <img src="{{ imagem_produto(p.id) }}" class="card-img-top sw-img" alt="{{ p.nome }}">
+      <div class="card-body d-flex flex-column">
+        <span class="badge bg-secondary align-self-start mb-2">{{ p.categoria }}</span>
+        <h5 class="card-title">{{ p.nome }}</h5>
+        <p class="card-text text-muted small">{{ p.descricao }}</p>
+        <div class="mt-auto">
+          <div class="fs-5 fw-bold mb-2">{{ p.preco|brl }}</div>
+          <form method="post" action="{{ url_for('adicionar', produto_id=p.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-warning w-100 fw-semibold">Adicionar ao carrinho</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <p>Nenhum produto encontrado.</p>
+  {% endfor %}
+</div>
+
 {% endblock %}
