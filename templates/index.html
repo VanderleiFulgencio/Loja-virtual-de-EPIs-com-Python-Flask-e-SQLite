@@ -1,30 +1,63 @@
 {% extends "base.html" %}
-
 {% block conteudo %}
-<h1>Equipamentos de Proteção Individual</h1>
 
-<nav class="filtros">
-    <a href="{{ url_for('index') }}" class="{{ 'ativo' if not ativa }}">Todos</a>
-    {% for c in categorias %}
-        <a href="{{ url_for('index', categoria=c['categoria']) }}"
-           class="{{ 'ativo' if ativa == c['categoria'] }}">
-            {{ c['categoria'] }}
-        </a>
-    {% endfor %}
-</nav>
-
-<section class="grade">
-    {% for p in produtos %}
-    <article class="card">
-        <span class="tag">{{ p['categoria'] }}</span>
-        <h3>{{ p['nome'] }}</h3>
-        <p>{{ p['descricao'] }}</p>
-        <strong class="preco">{{ p['preco'] | brl }}</strong>
-        <form method="post" action="{{ url_for('adicionar', produto_id=p['id']) }}">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-            <button type="submit">Adicionar ao carrinho</button>
-        </form>
-    </article>
-    {% endfor %}
+<section class="sw-hero mb-4">
+  <h1 class="fw-bold">Proteção que trabalha com você</h1>
+  <p class="mb-0">EPIs para cabeça, olhos, audição, mãos, pés, respiração e altura.</p>
 </section>
+
+<form method="get" action="{{ url_for('index') }}" class="mb-3 d-flex gap-2" style="max-width:480px">
+  <input type="text" name="q" value="{{ busca }}" class="form-control" placeholder="Buscar produto...">
+  {% if ativa %}<input type="hidden" name="categoria" value="{{ ativa }}">{% endif %}
+  <button class="btn btn-dark">Buscar</button>
+</form>
+
+<div class="mb-4 d-flex flex-wrap gap-2">
+  <a href="{{ url_for('index') }}"
+     class="btn btn-sm {{ 'btn-dark' if not ativa else 'btn-outline-dark' }}">Todos</a>
+  {% for c in categorias %}
+    <a href="{{ url_for('index', categoria=c.categoria) }}"
+       class="btn btn-sm {{ 'btn-dark' if ativa == c.categoria else 'btn-outline-dark' }}">{{ c.categoria }}</a>
+  {% endfor %}
+</div>
+
+<div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+  {% for p in produtos %}
+  <div class="col">
+    <div class="card h-100 sw-card">
+      <img src="{{ imagem_produto(p.id) }}" class="card-img-top sw-img" alt="{{ p.nome }}">
+      <div class="card-body d-flex flex-column">
+        <span class="badge bg-secondary align-self-start mb-2">{{ p.categoria }}</span>
+        <h5 class="card-title">{{ p.nome }}</h5>
+        <p class="card-text text-muted small">{{ p.descricao }}</p>
+        <div class="mt-auto">
+          {% if p.ca %}<div class="small text-muted">CA {{ p.ca }}{% if p.fabricante %} · {{ p.fabricante }}{% endif %}</div>{% endif %}
+          {% if p.estoque <= 0 %}
+            <span class="badge bg-danger mb-2">Esgotado</span>
+          {% elif p.estoque <= 10 %}
+            <span class="badge bg-warning text-dark mb-2">Últimas {{ p.estoque }} unidades</span>
+          {% endif %}
+          <div class="fs-5 fw-bold mb-2">{{ p.preco|brl }}</div>
+          <form method="post" action="{{ url_for('adicionar', produto_id=p.id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-warning w-100 fw-semibold" {% if p.estoque <= 0 %}disabled{% endif %}>
+              {{ 'Indisponível' if p.estoque <= 0 else 'Adicionar ao carrinho' }}
+            </button>
+          </form>
+                    <form method="post" action="{{ url_for('comprar_agora', produto_id=p.id) }}" class="mt-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-dark w-100 fw-semibold" {% if p.estoque <= 0 %}disabled{% endif %}>
+              Comprar agora
+            </button>
+          </form>
+          
+        </div>
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <p>Nenhum produto encontrado.</p>
+  {% endfor %}
+</div>
+
 {% endblock %}
